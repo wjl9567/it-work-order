@@ -1,0 +1,83 @@
+// 医院 IT 运维管理系统 - 数据模型
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+// 用户（科室人员、IT 人员、管理员）
+model User {
+  id          String   @id @default(cuid())
+  loginName   String   @unique  // 登录名
+  password    String   // bcrypt 加密
+  realName    String   // 真实姓名
+  role        String   @default("STAFF")  // 角色: ADMIN, IT, STAFF
+  departmentId String?
+  department  Department? @relation(fields: [departmentId], references: [id])
+  phone       String?
+  email       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  createdWorkOrders WorkOrder[] @relation("Creator")
+  assignedWorkOrders WorkOrder[] @relation("Assignee")
+}
+
+// 科室
+model Department {
+  id        String   @id @default(cuid())
+  name      String   // 科室名称，如：急诊科、信息科
+  code      String?  @unique  // 科室编码
+  contact   String?  // 联系人/电话
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users       User[]
+  workOrders  WorkOrder[]
+  assets      Asset[]
+}
+
+// 工单
+model WorkOrder {
+  id           String   @id @default(cuid())
+  title        String   // 标题
+  description  String?  // 详细描述
+  status       String   @default("PENDING")  // 状态: PENDING, ASSIGNED, PROCESSING, COMPLETED, CANCELLED
+  priority     String   @default("NORMAL")  // 优先级: LOW, NORMAL, HIGH, URGENT
+  category     String?    // 类别：网络、电脑、打印机、系统等
+
+  creatorId    String
+  creator      User      @relation("Creator", fields: [creatorId], references: [id])
+  assigneeId   String?
+  assignee     User?     @relation("Assignee", fields: [assigneeId], references: [id])
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+
+  assetId      String?
+  asset        Asset?    @relation(fields: [assetId], references: [id])
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  completedAt  DateTime?
+
+  @@index([status, departmentId])
+  @@index([creatorId, assigneeId])
+}
+
+// 资产/设备（可选，用于关联工单）
+model Asset {
+  id           String   @id @default(cuid())
+  name         String   // 设备名称
+  code         String?  @unique  // 资产编号
+  category     String?  // 类别
+  location     String?  // 位置
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workOrders   WorkOrder[]
+}
